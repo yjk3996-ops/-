@@ -542,7 +542,7 @@ function openSheet(name) {
       return `<details class="rv-card" ${i < 3 ? 'open' : ''}>
         <summary>
           <div class="rv-top"><span>${rank}위 ${nm}${flag}</span><span>${str}</span></div>
-          <div class="rv-sub">${sch} · ${g26}→${({초5:'초6',초6:'중1',중1:'중2',중2:'중3'})[g26] || ''} · ${meet} · ${gapTxt}</div>
+          <div class="rv-sub">${sch} · ${g26}→${({초1:'초2',초2:'초3',초3:'초4',초4:'초5',초5:'초6',초6:'중1',중1:'중2',중2:'중3',중3:'고1'})[g26] || ''} · ${meet} · ${gapTxt}</div>
         </summary>
         <div class="rv-entry">예상 출전 종목: ${entryTxt}</div>
         <div class="rv-pb">전 종목 PB(14개 대회): ${pb}</div>
