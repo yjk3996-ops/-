@@ -528,12 +528,26 @@ function openSheet(name) {
     const r2 = ev.second27 ? `${ev.second27.name} ${ev.second27.str}` : '-';
     const r1 = ev.first27 ? `${ev.first27.name} ${ev.first27.str}` : '-';
     const safeGapTxt = ev.safe_gap === null ? '-' : (ev.safe_gap <= 0 ? `달성 (여유 +${Math.abs(ev.safe_gap).toFixed(2)}초)` : `−${ev.safe_gap.toFixed(2)}초 필요`);
+    const rvData = (DATA.rivals || {})[`${a.name}|${ev.event}`] || {rivals: [], overlap: '', cross: []};
     const topRows = (DATA.rankings27[ev.key27] || []).slice(0, 6);
     const mbHtml = MEET_ORDER.map(m => `<div class="mg-cell"><span>${m === '소체선발전' ? '소체' : m}</span><b>${ev.meets[m] || '-'}</b></div>`).join('');
     const rvHtml = topRows.map(r => `<div class="rival-line ${r.n === a.name ? 'is-our' : ''}">
       <span>${r.r}. ${r.n} (${r.g}·${r.s})${r.rookie ? ' · 신입' : ''}</span>
       <span>${r.t}</span>
     </div>`).join('');
+    const crossNames = new Set((rvData.cross || []).map(c => c.name));
+    const rvCards = (rvData.rivals || []).map((r, i) => {
+      const [rank, nm, sch, g26, str, meet, gapTxt, entryTxt, cross, pb] = r;
+      const flag = cross ? '<span class="rv-flag cross">교차 라이벌</span>' : '';
+      return `<details class="rv-card" ${i < 3 ? 'open' : ''}>
+        <summary>
+          <div class="rv-top"><span>${rank}위 ${nm}${flag}</span><span>${str}</span></div>
+          <div class="rv-sub">${sch} · ${g26}→${({초5:'초6',초6:'중1',중1:'중2',중2:'중3'})[g26] || ''} · ${meet} · ${gapTxt}</div>
+        </summary>
+        <div class="rv-entry">예상 출전 종목: ${entryTxt}</div>
+        <div class="rv-pb">전 종목 PB(14개 대회): ${pb}</div>
+      </details>`;
+    }).join('');
     return `<div class="ev-block">
       <div class="ev-head">
         <span class="ev-name">${ev.event}</span>
@@ -558,10 +572,14 @@ function openSheet(name) {
       </div>
       <div class="sp-sub" style="font-size:12px">1위 ${r1} · 선발컷(2위) ${r2}</div>
       <button class="sim-link-btn" data-sim-name="${a.name}" data-sim-ev="${ev.event}">이 종목 예상기록 시뮬레이션</button>
-      <div class="sec-label">14개 대회 최고기록 (전국 11 + 경기도 3)</div>
+      <div class="sec-label">14개 대회 최고기록</div>
       <div class="meet-grid">${mbHtml}</div>
-      <div class="sec-label">2027 경기도 상위 라이벌</div>
+      <div class="sec-label">2027 경기도 상위 라이벌 (풀 Top 6)</div>
       <div class="rival-mini">${rvHtml}</div>
+      <div class="sec-label">라이벌 예상 출전 종목 · 전 종목 PB (Top ${(rvData.rivals || []).length})</div>
+      <div class="rv-sub" style="margin-top:1px">2026 소체 경기도 선발전 요강: 1인 2종목 · 종목별 1~2위 선발. '예상 출전'은 라이벌의 14개 대회 PB 중 선발컷(2위)까지 가장 가까운 종목 기준.</div>
+      <div class="rv-list">${rvCards}</div>
+      ${rvData.overlap ? `<div class="rv-overlap">↳ ${rvData.overlap}</div>` : ''}
     </div>`;
   }).join('');
   body.querySelectorAll('.sim-link-btn').forEach(btn => {
