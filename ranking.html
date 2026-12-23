@@ -322,8 +322,8 @@ footer {
       <button id="searchClear" class="search-clear" onclick="clearSearch()" aria-label="지우기">×</button>
     </div>
     <div class="filter-chips">
-      <button class="fchip active" id="fcAll" onclick="setFilter('all')">전체</button>
-      <button class="fchip" id="fcGG" onclick="setFilter('gg')">경기</button>
+      <button class="fchip active" id="fcAll" onclick="setFilter('all')">전국 전체</button>
+      <button class="fchip" id="fcGG" onclick="setFilter('gg')">경기도만</button>
       <button class="fchip team" id="fcTeam" onclick="setFilter('team')">우리 팀</button>
     </div>
   </div>
@@ -399,7 +399,7 @@ function setView(v) {
   document.getElementById('tabRank').classList.toggle('active', v === 'rank');
   document.getElementById('tabAll').classList.toggle('active', v === 'summary');
   document.getElementById('eventStrip').style.display = v === 'rank' ? 'flex' : 'none';
-  document.getElementById('filterBar').style.display = v === 'rank' ? 'flex' : 'none';
+  document.getElementById('filterBar').style.display = 'flex';
   render();
 }
 
@@ -485,41 +485,48 @@ function renderRankView() {
     return `<div class="card"><div class="empty">해당 조건의 공식 기록이 없어요.</div></div>`;
   }
   const rankedAll = assignRanks(allRows);
-  const firstTc = allRows[0][1];
-  const r2 = rankedAll[1];
-  const r8 = rankedAll[7];
-  const teamBest = rankedAll.find(([rk, row]) => D.athletes[row[0]][6] === 1);
+  const natRankMap = new Map(rankedAll.map(([rk, row]) => [row[0], rk]));
 
-  const a1 = D.athletes[allRows[0][0]];
+  // Scope pool: 'gg' uses Gyeonggi-only ranks & KPIs; 'all' / 'team' use National ranks & KPIs
+  const isGG = state.filter === 'gg';
+  const scopeRows = isGG ? allRows.filter(row => D.athletes[row[0]][5] === 1) : allRows;
+  const scopeRanked = isGG ? assignRanks(scopeRows) : rankedAll;
+  const scopeLabel = isGG ? '경기' : '전국';
+
+  const firstTc = scopeRows.length ? scopeRows[0][1] : allRows[0][1];
+  const r1 = scopeRanked[0];
+  const r2 = scopeRanked[1];
+  const r8 = scopeRanked[7];
+  const teamBest = scopeRanked.find(([rk, row]) => D.athletes[row[0]][6] === 1);
+
   const kpiHtml = `
     <div class="kpis">
       <div class="kpi">
-        <div class="lbl">전체 인원</div>
-        <div class="val">${allRows.length.toLocaleString()}명</div>
-        <div class="hint">${state.mode==='div'?DIV_GROUPS.find(g=>g.key===state.group).label:GRADE_GROUPS.find(g=>g.key===state.group).label}</div>
+        <div class="lbl">${scopeLabel} 인원</div>
+        <div class="val">${scopeRows.length.toLocaleString()}명</div>
+        <div class="hint">${isGG ? '전국 ' + allRows.length.toLocaleString() + '명 중' : (state.mode==='div'?DIV_GROUPS.find(g=>g.key===state.group).label:GRADE_GROUPS.find(g=>g.key===state.group).label)}</div>
       </div>
       <div class="kpi">
-        <div class="lbl">전국 1위</div>
-        <div class="val">${fmtTime(firstTc)}</div>
-        <div class="hint">${esc(a1[1])} (${a1[2]})</div>
+        <div class="lbl">${scopeLabel} 1위</div>
+        <div class="val">${r1 ? fmtTime(r1[1][1]) : '-'}</div>
+        <div class="hint">${r1 ? esc(D.athletes[r1[1][0]][1]) + ' (' + D.athletes[r1[1][0]][2] + ')' + (isGG ? ' · 전국 ' + natRankMap.get(r1[1][0]) + '위' : '') : '-'}</div>
       </div>
       <div class="kpi">
-        <div class="lbl">전국 2위</div>
+        <div class="lbl">${scopeLabel} 2위</div>
         <div class="val">${r2 ? fmtTime(r2[1][1]) : '-'}</div>
-        <div class="hint">${r2 ? esc(D.athletes[r2[1][0]][1]) + ' (' + D.athletes[r2[1][0]][2] + ')' : '-'}</div>
+        <div class="hint">${r2 ? esc(D.athletes[r2[1][0]][1]) + ' (' + D.athletes[r2[1][0]][2] + ')' + (isGG ? ' · 전국 ' + natRankMap.get(r2[1][0]) + '위' : '') : '-'}</div>
       </div>
       <div class="kpi">
-        <div class="lbl">${teamBest ? '우리 팀 최고' : '전국 8위 컷'}</div>
+        <div class="lbl">${teamBest ? '우리 팀 최고' : scopeLabel + ' 8위 컷'}</div>
         <div class="val" style="${teamBest?'color:var(--green);':''}">${teamBest ? fmtTime(teamBest[1][1]) : (r8 ? fmtTime(r8[1][1]) : '-')}</div>
-        <div class="hint">${teamBest ? esc(D.athletes[teamBest[1][0]][1]) + ' · ' + teamBest[0] + '위' : (r8 ? esc(D.athletes[r8[1][0]][1]) + ' · 8위' : '-')}</div>
+        <div class="hint">${teamBest ? esc(D.athletes[teamBest[1][0]][1]) + ' · ' + scopeLabel + ' ' + teamBest[0] + '위' : (r8 ? esc(D.athletes[r8[1][0]][1]) + ' · 8위' : '-')}</div>
       </div>
     </div>
   `;
 
-  // Apply filter + search while preserving TRUE national rank!
-  const filtered = rankedAll.filter(([rk, row]) => {
+  // Apply filter + search
+  const filtered = scopeRanked.filter(([rk, row]) => {
     const a = D.athletes[row[0]];
-    if (state.filter === 'gg' && a[5] !== 1) return false;
     if (state.filter === 'team' && a[6] !== 1) return false;
     if (state.q) {
       const hay = `${a[1]} ${a[3]} ${a[4]} ${a[2]}`.toLowerCase();
@@ -533,10 +540,12 @@ function renderRankView() {
     const [aid, tc, mi, rnd] = row;
     const a = D.athletes[aid];
     const diff = tc - firstTc;
-    const diffStr = diff === 0 ? '기준' : `+${(diff/100).toFixed(2)}`;
+    const diffStr = diff === 0 ? (scopeLabel + ' 기준') : `+${(diff/100).toFixed(2)}`;
+    const natRk = natRankMap.get(aid);
     const rkCls = rk === 1 ? 'r1' : (rk === 2 ? 'r2' : (rk === 3 ? 'r3' : ''));
     const grBadge = state.mode === 'div' ? `<span class="badge gr">${a[2]}→${NEXT_GR[a[2]]}</span>` : '';
-    const ggBadge = a[5] === 1 ? `<span class="badge gg">경기</span>` : '';
+    const natBadge = isGG ? `<span class="badge gr">전국 ${natRk}위</span>` : '';
+    const ggBadge = (!isGG && a[5] === 1) ? `<span class="badge gg">경기</span>` : '';
     const tmBadge = a[6] === 1 ? `<span class="badge tm">우리 팀</span>` : '';
     const teamText = [a[3], a[4] && a[4] !== '경기' ? a[4] : ''].filter(Boolean).join(' · ') || '-';
     return `
@@ -545,7 +554,7 @@ function renderRankView() {
         <div class="info">
           <div class="name-line">
             <span class="nm">${esc(a[1])}</span>
-            ${grBadge}${tmBadge}${ggBadge}
+            ${grBadge}${tmBadge}${natBadge}${ggBadge}
           </div>
           <div class="team-line">${esc(teamText)}</div>
         </div>
@@ -564,7 +573,7 @@ function renderRankView() {
   return kpiHtml + `
     <div class="card">
       <div class="card-head">
-        <div class="t">${esc(state.event)} 전국랭킹</div>
+        <div class="t">${esc(state.event)} ${isGG ? '경기도 랭킹' : '전국랭킹'}</div>
         <div class="c">${filtered.length.toLocaleString()}명 표시 · 누르면 전체 기록</div>
       </div>
       ${rowsHtml}
@@ -575,31 +584,49 @@ function renderRankView() {
 
 function renderSummaryView() {
   const b = getBucket(state.mode, state.group);
+  const isGG = state.filter === 'gg';
+  const isTeam = state.filter === 'team';
+  const scopeLabel = isGG ? '경기' : '전국';
+
   const cards = D.events.filter(ev => b[ev] && b[ev].length).map(ev => {
-    const rows = b[ev];
-    const ranked = assignRanks(rows);
+    const allRows = b[ev];
+    const natRanked = assignRanks(allRows);
+    const natRankMap = new Map(natRanked.map(([rk, r]) => [r[0], rk]));
+
+    let rows = isGG ? allRows.filter(r => D.athletes[r[0]][5] === 1) : allRows;
+    if (isTeam) rows = rows.filter(r => D.athletes[r[0]][6] === 1);
+    if (state.q) {
+      rows = rows.filter(r => {
+        const a = D.athletes[r[0]];
+        return `${a[1]} ${a[3]} ${a[4]} ${a[2]}`.toLowerCase().includes(state.q);
+      });
+    }
+    if (!rows.length) return '';
+
+    const ranked = isTeam ? natRanked.filter(([, r]) => rows.includes(r)) : assignRanks(rows);
     const top3 = ranked.slice(0, 3).map(([rk, row]) => {
       const a = D.athletes[row[0]];
       const mark = a[6] === 1 ? ' style="color:var(--green);font-weight:750;"' : '';
+      const extra = isGG ? `전국${natRankMap.get(row[0])}` : a[2];
       return `
         <div class="ev-mini">
           <div class="m-rk">${rk}</div>
-          <div class="m-nm"${mark}>${esc(a[1])}<span class="m-gr">${a[2]}·${esc((a[3]||'').slice(0,6))}</span></div>
+          <div class="m-nm"${mark}>${esc(a[1])}<span class="m-gr">${extra}·${esc((a[3]||'').slice(0,6))}</span></div>
           <div class="m-tm">${fmtTime(row[1])}</div>
         </div>
       `;
     }).join('');
 
-    const tb = ranked.find(([rk, row]) => D.athletes[row[0]][6] === 1);
+    const tb = !isTeam ? ranked.find(([rk, row]) => D.athletes[row[0]][6] === 1) : null;
     const teamLine = tb
-      ? `<div class="ev-team-hint">우리 팀 최고: ${esc(D.athletes[tb[1][0]][1])} · ${tb[0]}위 (${fmtTime(tb[1][1])})</div>`
+      ? `<div class="ev-team-hint">우리 팀 최고: ${esc(D.athletes[tb[1][0]][1])} · ${scopeLabel} ${tb[0]}위 (${fmtTime(tb[1][1])})</div>`
       : '';
 
     return `
       <div class="ev-card" onclick="setEvent('${ev}')">
         <div class="ev-card-top">
           <div class="ev-title">${esc(ev)}</div>
-          <div class="ev-cnt">${rows.length.toLocaleString()}명 ›</div>
+          <div class="ev-cnt">${isGG ? '경기 ' : ''}${rows.length.toLocaleString()}명 ›</div>
         </div>
         ${top3}
         ${teamLine}
@@ -607,7 +634,7 @@ function renderSummaryView() {
     `;
   }).join('');
 
-  return `<div class="ev-grid">${cards || '<div class="empty">기록이 없어요.</div>'}</div>`;
+  return `<div class="ev-grid">${cards || '<div class="empty">조건에 맞는 기록이 없어요.</div>'}</div>`;
 }
 
 function renderContent() {
